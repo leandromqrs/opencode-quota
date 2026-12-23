@@ -9,7 +9,12 @@ models accessed through OpenRouter or Alibaba's other provider IDs. Availability
 and startup do not call the quota RPC. A request for quota invokes it; a request
 whose selected provider is not QwenCloud does not.
 
-The monthly percentage is reported by the Alibaba console CLI. Its account is not
+With `quotaSource: "individual-api"` in the OAuth plugin options, the monthly
+percentage comes directly from the QwenCloud Individual usage API using OpenCode's
+management connection. The row uses `remote_api`; neither CLI is required. This
+does not establish that the inference key belongs to the management account.
+
+Otherwise the monthly percentage is reported by the Alibaba console CLI. Its account is not
 verified against the QwenCloud management OAuth login or inference API key. Rows
 are labeled `Alibaba console (account unverified)`, use the `local_cli` method and
 are not persisted under either identity. Refreshing a session for another provider
