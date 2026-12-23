@@ -3,6 +3,7 @@
  */
 
 import type { DebugDetail } from "../core/types.js";
+import { queryCodexQuota } from "../lib/codex-quota.js";
 import type { QuotaProvider, QuotaProviderContext } from "../lib/entries.js";
 import {
   type OpenAILogin,
@@ -33,7 +34,7 @@ import { statusDetailsFromRecord } from "./result-helpers.js";
 /**
  * OpenCode 2's "Sign in with ChatGPT" login. Its token is scoped to
  * api.openai.com, and ChatGPT's usage endpoint rejects it with HTTP 401
- * `no_matching_rule` (#316), so it gets a status row instead of a request.
+ * `no_matching_rule` (#316). Codex CLI quota uses its own account, which may differ.
  */
 const TOKEN_SHARING_METHOD_ID = "chatgpt-token-sharing";
 
@@ -115,7 +116,9 @@ function activeLoginStatusDetails(logins: readonly OpenAILogin[]): DebugDetail[]
 
 const CODE_REVIEW = { key: "code_review", label: "Code review", window: "code_review" } as const;
 
-function quotaWindowRows(result: Extract<OpenAIResult, { success: true }>): ProviderRow[] {
+function quotaWindowRows(
+  result: Pick<Extract<OpenAIResult, { success: true }>, "windows">,
+): ProviderRow[] {
   return windowRows([
     { slot: FIVE_HOUR, value: result.windows.hourly },
     { slot: WEEKLY, value: result.windows.weekly },
@@ -170,6 +173,7 @@ export const openaiProvider: QuotaProvider = {
         ?.providerId;
     const logins = sortActiveLoginsFirst(await readOpenAILogins(), currentIntegrationId);
     const requestTimeoutMs = ctx.config?.requestTimeoutMs;
+    const codexLogin = logins.find(({ row }) => isTokenSharingLogin(row));
     // Names span every stored account (OAuth and API key) so numbering and the
     // `(active)` marker match the accounts OpenCode actually holds.
     const accounts = await fetchEachLogin({
@@ -178,8 +182,19 @@ export const openaiProvider: QuotaProvider = {
       numberUnnamed: (row) => row.value.type === "api",
       async fetchLogin({ row, oauth: login }) {
         if (isTokenSharingLogin(row)) {
+          if (row !== codexLogin?.row)
+            return { rows: [statusRow("Codex CLI quota shown on another login")], errors: [] };
+          const result = await queryCodexQuota({ timeoutMs: requestTimeoutMs });
+          if (result.success)
+            return {
+              rows: [
+                statusRow("Codex CLI account; may differ from OpenCode"),
+                ...quotaWindowRows(result),
+              ],
+              errors: [],
+            };
           return {
-            rows: [statusRow("ChatGPT quota unavailable for Sign in with ChatGPT")],
+            rows: [statusRow("Codex CLI quota unavailable")],
             errors: [],
           };
         }

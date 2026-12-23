@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { rowsFromProviderResult } from "../src/core/rows.js";
 import type { QuotaRow } from "../src/core/types.js";
+import { queryCodexQuota } from "../src/lib/codex-quota.js";
 import { type CredentialRow, readCredentialRows } from "../src/lib/opencode-auth.js";
 import { quotaReportLines } from "../src/lib/quota-dialog-commands.js";
 import type { ProviderFetchResult } from "../src/providers/contract.js";
@@ -12,6 +13,7 @@ vi.mock("../src/lib/opencode-auth.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/opencode-auth.js")>()),
   readCredentialRows: vi.fn(),
 }));
+vi.mock("../src/lib/codex-quota.js", () => ({ queryCodexQuota: vi.fn() }));
 
 const readRows = vi.mocked(readCredentialRows);
 const NOW_MS = Date.parse("2026-01-01T00:00:00.000Z");
@@ -91,6 +93,9 @@ function quotaCommandText(rows: QuotaRow[]): string {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW_MS, toFake: ["Date"] });
   readRows.mockReset().mockResolvedValue([]);
+  vi.mocked(queryCodexQuota)
+    .mockReset()
+    .mockResolvedValue({ success: false, error: "Codex CLI quota unavailable" });
 });
 
 afterEach(() => {
@@ -240,7 +245,7 @@ describe("openai provider", () => {
         active: true,
         value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "a.b.c" },
       }),
-      rows: [{ ...STATUS_ROW, text: "ChatGPT quota unavailable for Sign in with ChatGPT" }],
+      rows: [{ ...STATUS_ROW, text: "Codex CLI quota unavailable" }],
       debug: [
         { key: "auth_method", value: "chatgpt-token-sharing" },
         { key: "token_status", value: "valid" },
@@ -285,6 +290,38 @@ describe("openai provider", () => {
     const collapsed = quotaCommandText(fetched.rows).replace(/\s+/gu, " ");
     expect(collapsed).toContain("OpenAI (Key)");
     expect(collapsed).toContain("ChatGPT quota unavailable for API key");
+  });
+
+  it("preserves Codex CLI quota and its account warning on the first token-sharing login only", async () => {
+    const { http } = chatgptHttp();
+    vi.mocked(queryCodexQuota).mockResolvedValue({
+      success: true,
+      windows: { hourly: { percentRemaining: 65 }, weekly: { percentRemaining: 0 } },
+    });
+    const first = oauthRow("first-sharing-id", {
+      label: "Work",
+      active: true,
+      value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "synthetic-first" },
+    });
+    const second = oauthRow("second-sharing-id", {
+      label: "Home",
+      value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "synthetic-second" },
+    });
+    const fetched = await fetchRows([second, first], { requestTimeoutMs: 1234 });
+    expect(queryCodexQuota).toHaveBeenCalledExactlyOnceWith({ timeoutMs: 1234 });
+    expect(http).not.toHaveBeenCalled();
+    expect(summary(fetched.rows)).toEqual([
+      ["openai.status", "Work", "Status", "Codex CLI account; may differ from OpenCode"],
+      ["openai.five_hour", "Work", "5h", 65],
+      ["openai.weekly", "Work", "Weekly", 0],
+      ["openai.status", "Home", "Status", "Codex CLI quota shown on another login"],
+    ]);
+    expect(fetched.rowLogins).toEqual([
+      "first-sharing-id",
+      "first-sharing-id",
+      "first-sharing-id",
+      "second-sharing-id",
+    ]);
   });
 
   it.each([
