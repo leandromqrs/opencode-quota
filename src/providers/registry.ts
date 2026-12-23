@@ -16,8 +16,8 @@ import { deepseekProvider } from "./deepseek.js";
 import { zaiProvider, zhipuProvider } from "./glm-coding-plan.js";
 import { googleAgyProvider } from "./google-agy.js";
 import { googleGeminiCliProvider } from "./google-gemini-cli.js";
-import { kimiCodePlanCnProvider, kimiCodePlanGlobalProvider } from "./kimi-code.js";
 import { junieProvider } from "./junie.js";
+import { kimiCodePlanCnProvider, kimiCodePlanGlobalProvider } from "./kimi-code.js";
 import { xiaomiProvider } from "./mimo.js";
 import {
   minimaxChinaCodingPlanProvider,

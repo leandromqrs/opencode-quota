@@ -30,6 +30,7 @@ import {
 } from "./core/usage.js";
 import { findGitWorktreeRoot } from "./lib/config-file-utils.js";
 import { sanitizeDisplayText } from "./lib/display-sanitize.js";
+import { JunieQuotaRpc } from "./lib/junie-quota-rpc.js";
 import { homeNoticeLine, listNotices } from "./lib/maintainer-home-notice.js";
 import { downloadPrices, refreshPricesIfDue } from "./lib/modelsdev-pricing.js";
 import {
@@ -51,7 +52,6 @@ import {
 import { resolveQuotaResetRetryDelayMs } from "./lib/quota-retry-wait.js";
 import type { StatusOrigin } from "./lib/quota-status.js";
 import { QwenCloudQuotaRpc } from "./lib/qwencloud-quota-rpc.js";
-import { JunieQuotaRpc } from "./lib/junie-quota-rpc.js";
 import { QuotaRpc } from "./rpc.js";
 import {
   clientSettings,
@@ -177,10 +177,9 @@ export function createQuotaServerPlugin(
       const sourceHost: ProviderSourceHost = {
         client,
         readJunieQuota: (signal) =>
-          ctx.rpc(JunieQuotaRpc).status(
-            {},
-            { signal: AbortSignal.any([signal, nativeQuotaLifetime.signal]) },
-          ),
+          ctx
+            .rpc(JunieQuotaRpc)
+            .status({}, { signal: AbortSignal.any([signal, nativeQuotaLifetime.signal]) }),
         readQwenCloudQuota: (signal) =>
           ctx.rpc(QwenCloudQuotaRpc).quota(
             {},

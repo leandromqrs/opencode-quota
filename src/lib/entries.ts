@@ -4,9 +4,9 @@
  */
 import type { ProviderFetchResult } from "../providers/contract.js";
 import type { CursorQuotaPlan } from "./cursor-pricing.js";
+import type { JunieQuotaReader } from "./junie-quota-rpc.js";
 import type { QuotaProviderDefinition } from "./quota-providers.js";
 import type { QwenCloudQuotaReader } from "./qwencloud-quota-rpc.js";
-import type { JunieQuotaReader } from "./junie-quota-rpc.js";
 import type { ResolvedAuthIdentity } from "./resolved-auth-identity.js";
 import type { RuntimeProviderIdResolver } from "./runtime-provider-ids.js";
 

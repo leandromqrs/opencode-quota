@@ -28,7 +28,8 @@ function decodeBalance(value: unknown): Amount | undefined {
   if (!match || match[0] !== row.value) throw new Error("Invalid Junie balance row");
   return {
     decimal: `${match[1]}${match[2]}`,
-    unit: match[3] === "USD" ? { kind: "currency", code: "USD" } : { kind: "count", unit: "credit" },
+    unit:
+      match[3] === "USD" ? { kind: "currency", code: "USD" } : { kind: "count", unit: "credit" },
   };
 }
 

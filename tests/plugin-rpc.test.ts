@@ -196,14 +196,18 @@ describe("server quota RPC", () => {
         label: "Junie by Jetbrains",
         groups: [{ title: "Balance", value: "75% remaining" }],
       });
-    const { ctx, call, cleanup } = await setupServer({ openCodeProviders: ["jetbrains"], junieQuota });
+    const { ctx, call, cleanup } = await setupServer({
+      openCodeProviders: ["jetbrains"],
+      junieQuota,
+    });
     expect(junieQuota).not.toHaveBeenCalled();
     const refresh = async () => {
       const result = (await call("refresh", {
         reason: "manual",
         providerIds: ["jetbrains"],
       })) as { snapshot: QuotaSnapshot };
-      return result.snapshot.providers.find((provider) => provider.providerId === "jetbrains")?.rows;
+      return result.snapshot.providers.find((provider) => provider.providerId === "jetbrains")
+        ?.rows;
     };
     expect(await refresh()).toEqual([
       expect.objectContaining({
@@ -222,7 +226,9 @@ describe("server quota RPC", () => {
     expect(await refresh()).toEqual([]);
     expect(await refresh()).toEqual([]);
     await cleanup?.();
-    expect(await readFile(SNAPSHOT_FILE, "utf8").catch(() => "")).not.toContain("jetbrains.balance");
+    expect(await readFile(SNAPSHOT_FILE, "utf8").catch(() => "")).not.toContain(
+      "jetbrains.balance",
+    );
   });
 
   it("loads QwenCloud native quota into panel rows only on request without binding or persisting an OAuth identity", async () => {
